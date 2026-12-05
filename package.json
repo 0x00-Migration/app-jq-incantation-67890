@@ -1,14 +1,13 @@
 {
-  "name": "my-app",
+  "name": "app-jq",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "acdev dev",
+    "check": "acdev check",
     "build": "acdev build",
-    "check": "acdev check"
+    "test": "bun test-backend.mjs"
   },
   "devDependencies": {
     "@acde/api": "file:./.acde-sdk"
-  },
-  "packageManager": "bun@1.4.5"
+  }
 }

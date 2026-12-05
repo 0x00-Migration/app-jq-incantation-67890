@@ -1,22 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
-    <title>My App</title>
+    <title>jq · JSON 查询</title>
     <style>
       :root { color-scheme: light dark }
-      body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
-      h1 { margin: 0 0 8px; font-size: 22px }
+      body { margin: 0; padding: 28px; font: 15px/1.6 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
+      h1 { margin: 0 0 6px; font-size: 22px }
+      h2 { margin: 0 0 10px; font-size: 17px }
+      section { margin: 18px 0; padding: 16px; border: 1px solid #d9d6e6; border-radius: 10px; background: #fff }
+      label { display: block; margin: 10px 0 4px; font-weight: 600 }
+      textarea, input[type="text"] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px }
+      button { margin-top: 10px; padding: 7px 14px; font-size: 14px; border: 1px solid #8b84b8; border-radius: 6px; background: #efeafd; color: #2b2450; cursor: pointer }
+      button:hover { background: #e2d9fb }
+      pre { margin: 8px 0 0; padding: 12px; min-height: 48px; white-space: pre-wrap; word-break: break-all; border-radius: 6px; background: #f1eff8; font: 13px/1.5 ui-monospace, monospace }
+      #error { color: #a3122a; font-weight: 600 }
+      #saved-list { padding-left: 18px }
+      #saved-list li { margin: 6px 0 }
+      #saved-list button { margin: 0; font-size: 13px }
       @media (prefers-color-scheme: dark) {
         body { color: #e8e6f0; background: #1f1d26 }
+        section { border-color: #3d3950; background: #2a2735 }
+        textarea, input[type="text"] { border-color: #4a4560; background: #201e2a; color: #e8e6f0 }
+        button { border-color: #6b6399; background: #3a3457; color: #ece8ff }
+        pre { background: #201e2a }
+        #error { color: #ff9aab }
       }
     </style>
   </head>
   <body>
-    <h1>My App</h1>
-    <p data-i18n="intro"></p>
-    <p id="status"></p>
+    <h1>jq · JSON 查询</h1>
+    <p>粘贴一份 JSON，输入 jq 过滤表达式，结果会实时出现在这里。</p>
+
+    <main>
+      <section aria-labelledby="input-heading">
+        <h2 id="input-heading">输入</h2>
+        <label for="json-input">JSON 内容</label>
+        <textarea id="json-input" rows="7" spellcheck="false">{"name":"Star Hunter","stars":1000,"tags":["jq","dopame"]}</textarea>
+        <label for="filter-input">过滤表达式（jq filter）</label>
+        <input id="filter-input" type="text" value=".name" spellcheck="false" />
+        <button id="run-button" type="button">运行查询</button>
+      </section>
+
+      <section aria-labelledby="result-heading">
+        <h2 id="result-heading">结果</h2>
+        <p id="status" role="status">尚未运行</p>
+        <pre id="result" aria-live="polite"></pre>
+        <p id="error" role="alert" hidden></p>
+      </section>
+
+      <section aria-labelledby="saved-heading">
+        <h2 id="saved-heading">常用表达式</h2>
+        <label for="saved-name">名称</label>
+        <input id="saved-name" type="text" placeholder="例如：取名字" />
+        <button id="save-button" type="button">保存当前表达式</button>
+        <ul id="saved-list" aria-label="已保存的表达式"></ul>
+      </section>
+    </main>
+
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
