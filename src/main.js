@@ -14,6 +14,14 @@ const savedList = $('saved-list')
 const result = $('result')
 const errorBox = $('error')
 const status = $('status')
+const defaultFilterInput = $('default-filter')
+const maxLinesInput = $('max-lines')
+const saveSettingsButton = $('save-settings-button')
+
+// 完整结果单独保存：界面按设置截断渲染，复制仍拿到全部内容。
+let fullResult = ''
+let resultLimit = 200
+const MAX_RESULT_CHARS = 200000
 
 function showError(message) {
   result.textContent = ''
@@ -25,12 +33,29 @@ function showError(message) {
 // 请求序号：快速输入时只让最后一次请求更新界面，避免旧结果覆盖新结果。
 let latestQuery = 0
 
+// 按设置截断界面渲染，避免超大结果一次性塞进页面造成卡顿。
+function displayResult(text) {
+  const lines = text.length ? text.replace(/\n$/, '').split('\n') : []
+  let shown = lines.slice(0, resultLimit).join('\n')
+  let truncated = lines.length > resultLimit
+  if (shown.length > MAX_RESULT_CHARS) {
+    shown = shown.slice(0, MAX_RESULT_CHARS)
+    truncated = true
+  }
+  return { shown, truncated, totalLines: lines.length, shownLines: Math.min(lines.length, resultLimit) }
+}
+
 function show(data) {
   errorBox.hidden = true
   if (data.ok) {
-    result.textContent = data.output
-    status.textContent = '查询成功'
+    fullResult = data.output || ''
+    const view = displayResult(fullResult)
+    result.textContent = view.shown
+    status.textContent = view.truncated
+      ? `查询成功（共 ${view.totalLines} 行，界面显示前 ${view.shownLines} 行；复制按钮可获取完整结果）`
+      : '查询成功'
   } else {
+    fullResult = ''
     result.textContent = ''
     errorBox.textContent = data.error || '查询失败'
     errorBox.hidden = false
@@ -106,6 +131,51 @@ async function save() {
   await loadSaved()
 }
 
+// 设置持久化：默认表达式和界面显示行数写进应用数据目录，完全退出重开仍保留。
+async function loadSettings() {
+  try {
+    const response = await fetch('/api/settings')
+    const data = await response.json()
+    const s = data.settings || {}
+    if (typeof s.defaultFilter === 'string' && s.defaultFilter) {
+      filterInput.value = s.defaultFilter
+      defaultFilterInput.value = s.defaultFilter
+    }
+    if (Number.isInteger(s.maxLines)) {
+      resultLimit = s.maxLines
+      maxLinesInput.value = String(s.maxLines)
+    }
+  } catch {
+    // 读取失败时用页面上的默认值，核心功能不受影响。
+  }
+}
+
+async function saveSettings() {
+  const defaultFilter = defaultFilterInput.value.trim() || '.'
+  const maxLines = Number(maxLinesInput.value)
+  if (!Number.isInteger(maxLines) || maxLines < 1 || maxLines > 2000) {
+    status.textContent = '显示行数需填 1 到 2000 的整数'
+    return
+  }
+  try {
+    const response = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ defaultFilter, maxLines }),
+    })
+    const data = await response.json()
+    if (!data.ok) {
+      status.textContent = `保存设置失败：${data.error || '未知错误'}`
+      return
+    }
+    resultLimit = data.settings.maxLines
+    status.textContent = '设置已保存，重开应用后仍会保留'
+    void run()
+  } catch (e) {
+    status.textContent = `保存设置失败：${String(e)}`
+  }
+}
+
 // 新功能 1：打开本地 JSON 文件（用户可粘贴，也可直接从本机选择文件）。
 fileInput.addEventListener('change', async () => {
   const file = fileInput.files && fileInput.files[0]
@@ -143,7 +213,7 @@ exampleButton.addEventListener('click', () => {
 
 // 新功能 5：复制结果，优先用剪贴板接口，失败时回退到选中复制。
 async function copyResult() {
-  const text = result.textContent || ''
+  const text = fullResult || result.textContent || ''
   if (!text) {
     status.textContent = '结果为空，没有可复制的内容'
     return
@@ -193,6 +263,22 @@ async function registerActions() {
         ? { ok: true, output: { saved: data.items.length } }
         : { error: { code: 'save_failed', message: data.error } }
     })
+    // 覆盖核心功能第 1 条：把 JSON 文本放进输入框。填入成功即成功；
+    // 顺带执行一次当前表达式，查询结果作为附加信息返回，不让残留表达式导致"粘贴"这一步失败。
+    actions.handle('set_json_input', async (args) => {
+      const text = String(args.json ?? '')
+      jsonInput.value = text
+      const data = await runQuery(text, filterInput.value)
+      return {
+        ok: true,
+        output: {
+          loaded: true,
+          chars: text.length,
+          queryOk: data.ok,
+          queryError: data.ok ? '' : data.error,
+        },
+      }
+    })
   } catch {
     // 旧平台不提供 acde:actions 时，页面核心功能不受影响
   }
@@ -208,7 +294,11 @@ jsonInput.addEventListener('input', scheduleRun)
 filterInput.addEventListener('input', scheduleRun)
 runButton.addEventListener('click', () => void run())
 saveButton.addEventListener('click', () => void save())
+saveSettingsButton.addEventListener('click', () => void saveSettings())
 
-void run()
-void loadSaved()
-void registerActions()
+// 先恢复设置再首次查询，保证「默认表达式」这一设置重开后确实生效。
+void loadSettings().finally(() => {
+  void run()
+  void loadSaved()
+  void registerActions()
+})

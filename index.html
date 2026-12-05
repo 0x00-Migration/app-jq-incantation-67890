@@ -11,7 +11,7 @@
       h2 { margin: 0 0 10px; font-size: 17px }
       section { margin: 18px 0; padding: 16px; border: 1px solid #d9d6e6; border-radius: 10px; background: #fff }
       label { display: block; margin: 10px 0 4px; font-weight: 600 }
-      textarea, input[type="text"] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px }
+      textarea, input[type="text"], input[type="number"] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px }
       input[type="file"] { font: 13px/1.5 system-ui, sans-serif; margin-top: 8px }
       select { padding: 7px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px; background: inherit; color: inherit }
       button { margin: 10px 8px 0 0; padding: 7px 14px; font-size: 14px; border: 1px solid #8b84b8; border-radius: 6px; background: #efeafd; color: #2b2450; cursor: pointer }
@@ -24,7 +24,7 @@
       @media (prefers-color-scheme: dark) {
         body { color: #e8e6f0; background: #1f1d26 }
         section { border-color: #3d3950; background: #2a2735 }
-        textarea, input[type="text"] { border-color: #4a4560; background: #201e2a; color: #e8e6f0 }
+        textarea, input[type="text"], input[type="number"] { border-color: #4a4560; background: #201e2a; color: #e8e6f0 }
         button { border-color: #6b6399; background: #3a3457; color: #ece8ff }
         pre { background: #201e2a }
         #error { color: #ff9aab }
@@ -76,6 +76,15 @@
         <input id="saved-name" type="text" placeholder="例如：取名字" />
         <button id="save-button" type="button">保存当前表达式</button>
         <ul id="saved-list" aria-label="已保存的表达式"></ul>
+      </section>
+
+      <section aria-labelledby="settings-heading">
+        <h2 id="settings-heading">设置（重开应用后保留）</h2>
+        <label for="default-filter">默认过滤表达式（打开应用时预填）</label>
+        <input id="default-filter" type="text" value=".name" spellcheck="false" />
+        <label for="max-lines">结果最多显示行数（1–2000；超出仍可复制完整结果）</label>
+        <input id="max-lines" type="number" min="1" max="2000" step="1" value="200" />
+        <button id="save-settings-button" type="button">保存设置</button>
       </section>
     </main>
 

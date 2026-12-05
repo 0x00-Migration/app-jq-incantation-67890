@@ -3,6 +3,10 @@
 const decoder = new TextDecoder()
 const encoder = new TextEncoder()
 const savedFile = 'saved-expressions.json'
+const settingsFile = 'settings.json'
+const defaultSettings = { defaultFilter: '.name', maxLines: 200 }
+const MAX_LINES_MIN = 1
+const MAX_LINES_MAX = 2000
 const MAX_INPUT_BYTES = 512 * 1024
 const JQ_TIMEOUT_MS = 8000
 
@@ -53,13 +57,13 @@ export function createApi({ spawn, fs, jqPath, dataDir, timeoutMs = JQ_TIMEOUT_M
     })
   }
 
-  function pathOfSaved() {
-    return dataDir ? fs.join(dataDir, savedFile) : savedFile
+  function pathOf(file) {
+    return dataDir ? fs.join(dataDir, file) : file
   }
 
   async function readSaved() {
     try {
-      const value = JSON.parse(decoder.decode(await fs.readFile(pathOfSaved())))
+      const value = JSON.parse(decoder.decode(await fs.readFile(pathOf(savedFile))))
       return Array.isArray(value) ? value : []
     } catch {
       return []
@@ -68,7 +72,33 @@ export function createApi({ spawn, fs, jqPath, dataDir, timeoutMs = JQ_TIMEOUT_M
 
   async function writeSaved(items) {
     try {
-      await fs.writeFile(pathOfSaved(), encoder.encode(JSON.stringify(items, null, 2)))
+      await fs.writeFile(pathOf(savedFile), encoder.encode(JSON.stringify(items, null, 2)))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // 设置同样落在应用数据目录；文件不存在或内容不合法时回退到默认值，不影响核心功能。
+  async function readSettings() {
+    try {
+      const value = JSON.parse(decoder.decode(await fs.readFile(pathOf(settingsFile))))
+      const out = { ...defaultSettings }
+      if (typeof value.defaultFilter === 'string' && value.defaultFilter.length <= 500) {
+        out.defaultFilter = value.defaultFilter
+      }
+      if (Number.isInteger(value.maxLines) && value.maxLines >= MAX_LINES_MIN && value.maxLines <= MAX_LINES_MAX) {
+        out.maxLines = value.maxLines
+      }
+      return out
+    } catch {
+      return { ...defaultSettings }
+    }
+  }
+
+  async function writeSettings(settings) {
+    try {
+      await fs.writeFile(pathOf(settingsFile), encoder.encode(JSON.stringify(settings, null, 2)))
       return true
     } catch {
       return false
@@ -124,6 +154,36 @@ export function createApi({ spawn, fs, jqPath, dataDir, timeoutMs = JQ_TIMEOUT_M
           items.push({ name, filter })
           const ok = await writeSaved(items)
           return Response.json({ ok, items })
+        })
+      }
+
+      if (path === '/api/settings' && request.method === 'GET') {
+        return Response.json({ settings: await readSettings() })
+      }
+
+      if (path === '/api/settings' && request.method === 'POST') {
+        return serializeSave(async () => {
+          const parsed = await bodyOf(request)
+          if (parsed.error) {
+            return Response.json({ ok: false, error: parsed.error }, { status: 400 })
+          }
+          const body = parsed.value
+          const next = await readSettings()
+          if (typeof body.defaultFilter === 'string') {
+            if (body.defaultFilter.length > 500) {
+              return Response.json({ ok: false, error: '默认表达式过长' }, { status: 400 })
+            }
+            next.defaultFilter = body.defaultFilter
+          }
+          if (body.maxLines !== undefined) {
+            const value = Number(body.maxLines)
+            if (!Number.isInteger(value) || value < MAX_LINES_MIN || value > MAX_LINES_MAX) {
+              return Response.json({ ok: false, error: `显示行数需为 ${MAX_LINES_MIN}–${MAX_LINES_MAX} 的整数` }, { status: 400 })
+            }
+            next.maxLines = value
+          }
+          const ok = await writeSettings(next)
+          return Response.json({ ok, settings: next })
         })
       }
 

@@ -107,5 +107,31 @@ const timedOut = await timeoutApp.fetch(new Request('http://acde.local/api/jq', 
 const timedOutData = await timedOut.json()
 check('hung query times out', timedOutData.ok === false && String(timedOutData.error).includes('超时') && Date.now() - started < 2000, timedOutData)
 
+// --- persistent settings ---
+const defaults = await get('/api/settings')
+check('settings default when missing', defaults.data.settings?.defaultFilter === '.name' && defaults.data.settings?.maxLines === 200, defaults.data)
+
+const setOk = await post('/api/settings', { defaultFilter: '.tags[0]', maxLines: 25 })
+check('save settings', setOk.data.ok === true && setOk.data.settings.defaultFilter === '.tags[0]' && setOk.data.settings.maxLines === 25, setOk.data)
+
+const reread = await get('/api/settings')
+check('settings persist', reread.data.settings.defaultFilter === '.tags[0]' && reread.data.settings.maxLines === 25, reread.data)
+
+const badLines = await post('/api/settings', { maxLines: 9999 })
+check('invalid maxLines returns 400', badLines.status === 400, badLines.status)
+
+store.set(join('/test-data', 'settings.json'), 'not json')
+const recovered = await get('/api/settings')
+check('corrupt settings fall back to defaults', recovered.data.settings.defaultFilter === '.name' && recovered.data.settings.maxLines === 200, recovered.data)
+
+// Settings and expressions share the same serialized write chain.
+await Promise.all([
+  post('/api/settings', { defaultFilter: '.stars', maxLines: 40 }),
+  post('/api/expressions', { name: 'alongside-settings', filter: '.stars' }),
+])
+const both = await get('/api/settings')
+const bothSaved = await get('/api/expressions')
+check('settings and expressions coexist', both.data.settings.defaultFilter === '.stars' && bothSaved.data.items.some((x) => x.name === 'alongside-settings'), { settings: both.data, items: bothSaved.data.items.length })
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed) process.exit(1)

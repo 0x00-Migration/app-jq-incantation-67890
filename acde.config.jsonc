@@ -16,7 +16,7 @@
   "backend": {
     "files": ["workers"]
   },
-  // 「总管能调用」加分项：声明 3 个功能，覆盖 3 条核心功能。
+  // 「总管能调用」加分项：声明 4 个功能，覆盖全部 4 条核心功能。
   // 处理函数在 src/main.js 里用 acde:actions 登记。
   "actions": [
     {
@@ -69,6 +69,26 @@
       "outputSchema": {
         "type": "object",
         "properties": { "saved": { "type": "number" } }
+      }
+    },
+    {
+      "name": "set_json_input",
+      "description": "把一段 JSON 文本填入应用的 JSON 输入框（对应核心功能「粘贴或打开一份 JSON」）；json 是原始 JSON 文本。返回 loaded 表示已填入、chars 是文本长度，queryOk 和 queryError 说明顺带执行的当前表达式结果。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "json": { "type": "string", "description": "要填入输入框的原始 JSON 文本" }
+        },
+        "required": ["json"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "loaded": { "type": "boolean" },
+          "chars": { "type": "number" },
+          "queryOk": { "type": "boolean" },
+          "queryError": { "type": "string" }
+        }
       }
     }
   ]
