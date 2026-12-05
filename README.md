@@ -11,7 +11,7 @@
 ## 改了什么
 
 - 新增根目录 `server.ts`：按 acdev 1.2.3 官方后端规范，用 `node:child_process` / `node:fs/promises` / `node:path` 实现，导出 `default { fetch(request) }`，提供 `POST /api/jq`、`GET /api/expressions`、`POST /api/expressions`。
-- 新增 `src/jq-core.js`：调用随包 jq、收集 stdout/stderr、读写常用表达式；依赖通过参数注入，便于本机自测。
+- 新增 `src/jq-core.js`：调用随包 jq、收集 stdout/stderr、读写常用表达式；依赖通过参数注入，便于本机自测。健壮性处理：用 `--` 终止选项解析（以 `-` 开头的表达式不会被当成 jq 参数）、8 秒查询超时并终止子进程、512 KB 输入上限、请求体校验返回 400、保存串行化避免并发覆盖。
 - 新增页面 `index.html` + `src/main.js`：JSON 输入（粘贴或打开文件）、表达式输入、实时结果、jq 报错展示、常用表达式保存，以及下列新功能；页面只用同源 `fetch('/api/...')`。
 - 新增 `acde.config.jsonc`：声明 `backend.files = ["workers"]` 和 3 个 `actions`。
 - **未改动 jq 源码**；只随包带官方 Linux x86_64 可执行文件（`workers/jq-linux-amd64`，需可执行权限）。`workers/jq-win64.exe` 仅供 Windows 本机调试，不参与验收。
@@ -48,7 +48,7 @@
 ## 已知问题
 
 - 只随包 Linux x86_64 版 jq；其他 CPU 架构未适配。
-- 一次处理一份 JSON 文本，不支持超大文件流式处理；表达式最长按页面输入框限制。
+- 一次处理一份 JSON 文本，不支持超大文件流式处理；单次输入上限 512 KB，超过会提示分批，单条查询超过 8 秒会自动终止。
 - 「复制结果」在不支持剪贴板接口的页面会回退到选中复制；两种都失败时状态栏会提示手动选择，不会白屏。
 - Windows 本机可用 acdev 1.2.3 直接 `acdev build` + `acde app jq` 预览；正式构建由 CI（Linux）完成。
 
@@ -56,7 +56,7 @@
 
 ```powershell
 bun install
-bun test-backend.mjs      # 6 项后端逻辑测试
+bun test-backend.mjs      # 12 项后端逻辑与健壮性测试
 acdev check
 acdev check --platform linux
 acdev build

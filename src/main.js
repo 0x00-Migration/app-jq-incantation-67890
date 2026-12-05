@@ -22,6 +22,9 @@ function showError(message) {
   status.textContent = '操作失败'
 }
 
+// 请求序号：快速输入时只让最后一次请求更新界面，避免旧结果覆盖新结果。
+let latestQuery = 0
+
 function show(data) {
   errorBox.hidden = true
   if (data.ok) {
@@ -37,12 +40,20 @@ function show(data) {
 }
 
 async function runQuery(jsonText, filter) {
-  const response = await fetch('/api/jq', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ json: jsonText, filter: filter || '.' }),
-  })
-  return show(await response.json())
+  const seq = ++latestQuery
+  let data
+  try {
+    const response = await fetch('/api/jq', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ json: jsonText, filter: filter || '.' }),
+    })
+    data = await response.json()
+  } catch (e) {
+    data = { ok: false, error: `请求失败：${String(e)}` }
+  }
+  if (seq !== latestQuery) return data
+  return show(data)
 }
 
 async function run() {

@@ -1,6 +1,7 @@
 // Backend self-test (run with bun): real node: spawn against the bundled jq binary,
-// with an in-memory fs. Covers the backend part of jq's 4 core features.
+// with an in-memory fs. Covers the 4 core features plus robustness fixes.
 import { spawn } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApi } from './src/jq-core.js'
@@ -45,6 +46,7 @@ function check(name, condition, detail) {
 
 const sample = '{"name":"Star Hunter","stars":1000,"tags":["jq","dopame"]}'
 
+// --- 4 core features ---
 const ok = await post('/api/jq', { json: sample, filter: '.name' })
 check('correct filter returns result', ok.data.ok === true && ok.data.output.trim() === '"Star Hunter"', ok.data)
 
@@ -61,6 +63,49 @@ check('expression persists', loaded.data.items?.some((x) => x.name === 'name-fir
 
 const missing = await app.fetch(new Request('http://acde.local/nope'))
 check('unknown path returns 404', missing.status === 404, missing.status)
+
+// --- robustness ---
+// A filter starting with '-' must be treated as a filter, never as a jq option.
+const injected = await post('/api/jq', { json: sample, filter: '--help' })
+check('leading-dash filter is not an option', injected.data.ok === false && !String(injected.data.error).includes('Usage:'), injected.data)
+
+const badBody = await app.fetch(new Request('http://acde.local/api/jq', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'not json',
+}))
+check('malformed body returns 400', badBody.status === 400, badBody.status)
+
+const tooBig = await post('/api/jq', { json: 'x'.repeat(513 * 1024), filter: '.' })
+check('oversized input returns 413', tooBig.status === 413, tooBig.status)
+
+const emptySave = await post('/api/expressions', { name: '', filter: '.' })
+check('empty name returns 400', emptySave.status === 400, emptySave.status)
+
+// Two saves in flight must not overwrite each other.
+await Promise.all([
+  post('/api/expressions', { name: 'concurrent-a', filter: '.a' }),
+  post('/api/expressions', { name: 'concurrent-b', filter: '.b' }),
+])
+const afterConcurrent = await get('/api/expressions')
+const names = afterConcurrent.data.items.map((x) => x.name)
+check('concurrent saves keep both', names.includes('concurrent-a') && names.includes('concurrent-b'), names)
+
+// A hung jq process must be killed and the request answered with an error.
+function hangingSpawn() {
+  const child = new EventEmitter()
+  child.stdout = new EventEmitter()
+  child.stderr = new EventEmitter()
+  child.stdin = { end() {} }
+  child.kill = () => {}
+  return child
+}
+const timeoutApp = createApi({ spawn: hangingSpawn, fs, jqPath, dataDir: '/timeout', timeoutMs: 60 })
+const started = Date.now()
+const timedOut = await timeoutApp.fetch(new Request('http://acde.local/api/jq', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ json: sample, filter: '.' }),
+}))
+const timedOutData = await timedOut.json()
+check('hung query times out', timedOutData.ok === false && String(timedOutData.error).includes('超时') && Date.now() - started < 2000, timedOutData)
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed) process.exit(1)
