@@ -24,6 +24,7 @@ let resultLimit = 200
 const MAX_RESULT_CHARS = 200000
 
 function showError(message) {
+  fullResult = ''
   result.textContent = ''
   errorBox.textContent = message
   errorBox.hidden = false
@@ -42,7 +43,8 @@ function displayResult(text) {
     shown = shown.slice(0, MAX_RESULT_CHARS)
     truncated = true
   }
-  return { shown, truncated, totalLines: lines.length, shownLines: Math.min(lines.length, resultLimit) }
+  const shownLines = shown ? shown.split('\n').length : 0
+  return { shown, truncated, totalLines: lines.length, shownLines }
 }
 
 function show(data) {
@@ -127,8 +129,8 @@ async function save() {
     body: JSON.stringify({ name, filter }),
   })
   const data = await response.json()
-  status.textContent = data.ok ? `已保存「${name}」` : `保存失败：${data.error}`
   await loadSaved()
+  status.textContent = data.ok ? `已保存「${name}」` : `保存失败：${data.error}`
 }
 
 // 设置持久化：默认表达式和界面显示行数写进应用数据目录，完全退出重开仍保留。
@@ -169,8 +171,9 @@ async function saveSettings() {
       return
     }
     resultLimit = data.settings.maxLines
+    const view = displayResult(fullResult)
+    result.textContent = view.shown
     status.textContent = '设置已保存，重开应用后仍会保留'
-    void run()
   } catch (e) {
     status.textContent = `保存设置失败：${String(e)}`
   }
@@ -237,7 +240,7 @@ async function copyResult() {
 copyButton.addEventListener('click', () => void copyResult())
 
 // 「总管能调用」加分项：把核心功能声明给总管 AI。
-// acdev 1.2.3 提供 acde:actions 与 acdev action 调试命令，已实测三个功能可用。
+// acdev 1.2.3 提供 acde:actions 与 acdev action 调试命令，已实测四个功能可用。
 async function registerActions() {
   try {
     const { actions } = await import('acde:actions')
