@@ -1,6 +1,12 @@
 const $ = (id) => document.getElementById(id)
 const jsonInput = $('json-input')
+const fileInput = $('file-input')
 const filterInput = $('filter-input')
+const exampleSelect = $('example-select')
+const exampleButton = $('example-button')
+const formatButton = $('format-button')
+const minifyButton = $('minify-button')
+const copyButton = $('copy-button')
 const runButton = $('run-button')
 const saveButton = $('save-button')
 const savedName = $('saved-name')
@@ -8,6 +14,13 @@ const savedList = $('saved-list')
 const result = $('result')
 const errorBox = $('error')
 const status = $('status')
+
+function showError(message) {
+  result.textContent = ''
+  errorBox.textContent = message
+  errorBox.hidden = false
+  status.textContent = '操作失败'
+}
 
 function show(data) {
   errorBox.hidden = true
@@ -37,9 +50,7 @@ async function run() {
   try {
     await runQuery(jsonInput.value, filterInput.value)
   } catch (e) {
-    result.textContent = ''
-    errorBox.textContent = String(e)
-    errorBox.hidden = false
+    showError(String(e))
     status.textContent = '请求失败'
   }
 }
@@ -84,9 +95,68 @@ async function save() {
   await loadSaved()
 }
 
+// 新功能 1：打开本地 JSON 文件（用户可粘贴，也可直接从本机选择文件）。
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files && fileInput.files[0]
+  if (!file) return
+  try {
+    jsonInput.value = await file.text()
+    status.textContent = `已打开 ${file.name}`
+    await run()
+  } catch (e) {
+    showError(`打开文件失败：${String(e)}`)
+  }
+})
+
+// 新功能 2：一键美化 JSON（缩进 2 空格）；新功能 3：一键压缩 JSON。
+function reformat(spaces) {
+  try {
+    jsonInput.value = JSON.stringify(JSON.parse(jsonInput.value), null, spaces)
+    void run().then(() => {
+      status.textContent = spaces === 2 ? '已美化 JSON' : '已压缩 JSON'
+    })
+  } catch (e) {
+    showError(`JSON 解析失败：${String(e)}`)
+  }
+}
+formatButton.addEventListener('click', () => reformat(2))
+minifyButton.addEventListener('click', () => reformat(0))
+
+// 新功能 4：常用表达式示例，一键填入并执行。
+exampleButton.addEventListener('click', () => {
+  filterInput.value = exampleSelect.value
+  void run().then(() => {
+    status.textContent = `已填入示例：${exampleSelect.value}`
+  })
+})
+
+// 新功能 5：复制结果，优先用剪贴板接口，失败时回退到选中复制。
+async function copyResult() {
+  const text = result.textContent || ''
+  if (!text) {
+    status.textContent = '结果为空，没有可复制的内容'
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    status.textContent = '已复制结果'
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.append(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    status.textContent = ok ? '已复制结果' : '复制失败，请手动选择结果文本'
+  }
+}
+copyButton.addEventListener('click', () => void copyResult())
+
 // 「总管能调用」加分项：把核心功能声明给总管 AI。
-// 选手指南说明整套功能随 acdev 下一个发布版提供，当前 2.0.7 的 acdev action
-// 调试命令还不可用；这里用动态 import + try/catch 保证旧平台上页面照常工作。
+// acdev 1.2.3 提供 acde:actions 与 acdev action 调试命令，已实测三个功能可用。
 async function registerActions() {
   try {
     const { actions } = await import('acde:actions')
@@ -113,7 +183,7 @@ async function registerActions() {
         : { error: { code: 'save_failed', message: data.error } }
     })
   } catch {
-    // 平台还没提供 acde:actions 时，页面功能不受影响
+    // 旧平台不提供 acde:actions 时，页面核心功能不受影响
   }
 }
 

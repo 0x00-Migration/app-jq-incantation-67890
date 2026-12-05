@@ -12,7 +12,9 @@
       section { margin: 18px 0; padding: 16px; border: 1px solid #d9d6e6; border-radius: 10px; background: #fff }
       label { display: block; margin: 10px 0 4px; font-weight: 600 }
       textarea, input[type="text"] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px }
-      button { margin-top: 10px; padding: 7px 14px; font-size: 14px; border: 1px solid #8b84b8; border-radius: 6px; background: #efeafd; color: #2b2450; cursor: pointer }
+      input[type="file"] { font: 13px/1.5 system-ui, sans-serif; margin-top: 8px }
+      select { padding: 7px 10px; font: 13px/1.5 ui-monospace, monospace; border: 1px solid #b9b5cc; border-radius: 6px; background: inherit; color: inherit }
+      button { margin: 10px 8px 0 0; padding: 7px 14px; font-size: 14px; border: 1px solid #8b84b8; border-radius: 6px; background: #efeafd; color: #2b2450; cursor: pointer }
       button:hover { background: #e2d9fb }
       pre { margin: 8px 0 0; padding: 12px; min-height: 48px; white-space: pre-wrap; word-break: break-all; border-radius: 6px; background: #f1eff8; font: 13px/1.5 ui-monospace, monospace }
       #error { color: #a3122a; font-weight: 600 }
@@ -31,15 +33,32 @@
   </head>
   <body>
     <h1>jq · JSON 查询</h1>
-    <p>粘贴一份 JSON，输入 jq 过滤表达式，结果会实时出现在这里。</p>
+    <p>粘贴或打开一份 JSON，输入 jq 过滤表达式，结果会实时出现在这里。</p>
 
     <main>
       <section aria-labelledby="input-heading">
         <h2 id="input-heading">输入</h2>
         <label for="json-input">JSON 内容</label>
         <textarea id="json-input" rows="7" spellcheck="false">{"name":"Star Hunter","stars":1000,"tags":["jq","dopame"]}</textarea>
+        <label for="file-input">打开本地 JSON 文件</label>
+        <input id="file-input" type="file" accept=".json,application/json,text/plain" />
+        <div>
+          <button id="format-button" type="button">美化 JSON</button>
+          <button id="minify-button" type="button">压缩 JSON</button>
+        </div>
         <label for="filter-input">过滤表达式（jq filter）</label>
         <input id="filter-input" type="text" value=".name" spellcheck="false" />
+        <label for="example-select">表达式示例</label>
+        <div>
+          <select id="example-select" aria-label="表达式示例">
+            <option value=".">原样输出</option>
+            <option value=".name">取 name 字段</option>
+            <option value=".tags[]">展开 tags 数组</option>
+            <option value=".tags | length">tags 长度</option>
+            <option value="{name: .name, count: (.tags | length)}">重组成新对象</option>
+          </select>
+          <button id="example-button" type="button">填入示例</button>
+        </div>
         <button id="run-button" type="button">运行查询</button>
       </section>
 
@@ -48,6 +67,7 @@
         <p id="status" role="status">尚未运行</p>
         <pre id="result" aria-live="polite"></pre>
         <p id="error" role="alert" hidden></p>
+        <button id="copy-button" type="button">复制结果</button>
       </section>
 
       <section aria-labelledby="saved-heading">
